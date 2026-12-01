@@ -1,0 +1,55 @@
+name: potongin
+
+on:
+  workflow_dispatch:
+    inputs:
+      contract_version:
+        type: string
+      job_id:
+        type: string
+      idempotency_key:
+        type: string
+      source_url:
+        type: string
+      source_name:
+        type: string
+      source_bytes:
+        type: string
+      callback_url:
+        type: string
+      callback_secret:
+        type: string
+      upload_url:
+        type: string
+      subtitles_enabled:
+        type: string
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: install deps
+        run: pip install -r requirements.txt
+      - name: mask secrets
+        run: echo "::add-mask::${{ inputs.callback_secret }}"
+      - name: verify ffmpeg
+        run: ffmpeg -version
+      - name: run engine
+        env:
+          JOB_ID: ${{ inputs.job_id }}
+          IDEMPOTENCY_KEY: ${{ inputs.idempotency_key }}
+          SOURCE_URL: ${{ inputs.source_url }}
+          SOURCE_NAME: ${{ inputs.source_name }}
+          SOURCE_BYTES: ${{ inputs.source_bytes }}
+          CALLBACK_URL: ${{ inputs.callback_url }}
+          CALLBACK_SECRET: ${{ inputs.callback_secret }}
+          UPLOAD_URL: ${{ inputs.upload_url }}
+          SUBTITLES_ENABLED: ${{ inputs.subtitles_enabled }}
+        run: python -m engine.main
