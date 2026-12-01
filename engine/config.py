@@ -23,6 +23,8 @@ class Config:
     base_url: str
     api_key: str
     chat_model: str
+    whisper_base_url: str
+    whisper_api_key: str
     whisper_model: str
     clip_min_s: int = 20
     clip_max_s: int = 45
@@ -63,5 +65,7 @@ def load_config() -> Config:
         base_url=data["baseUrl"].rstrip("/"),
         api_key=data["apiKey"],
         chat_model=data["chatModel"],
-        whisper_model=data["whisperModel"],
+        whisper_base_url=(data.get("whisperBaseUrl") or data["baseUrl"]).rstrip("/"),
+        whisper_api_key=data.get("whisperApiKey") or data["apiKey"],
+        whisper_model=data.get("whisperModel") or "whisper-large-v3",
     )

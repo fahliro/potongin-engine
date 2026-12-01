@@ -10,8 +10,8 @@ def transcribe(cfg, audio_path: str) -> dict:
     log("transcribe", f"model={cfg.whisper_model}")
     with open(audio_path, "rb") as f:
         resp = requests.post(
-            f"{cfg.base_url}/audio/transcriptions",
-            headers={"authorization": f"Bearer {cfg.api_key}"},
+            f"{cfg.whisper_base_url}/audio/transcriptions",
+            headers={"authorization": f"Bearer {cfg.whisper_api_key}"},
             data={"model": cfg.whisper_model, "response_format": "verbose_json"},
             files={"file": (audio_path.split("/")[-1], f, "audio/wav")},
             timeout=600,
