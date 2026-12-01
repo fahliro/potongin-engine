@@ -8,11 +8,15 @@ from .log import log
 
 def upload(cfg, idx: int, path: str) -> dict:
     log("upload", f"clip {idx + 1}")
-    ua = "potongin-engine/1.0"
+    ua = "Mozilla/5.0 (compatible; potongin-engine/1.0)"
     with open(path, "rb") as f:
         resp = requests.post(
             cfg.upload_url,
-            headers={"authorization": f"Bearer {cfg.callback_secret}", "user-agent": ua},
+            headers={
+                "authorization": f"Bearer {cfg.callback_secret}",
+                "user-agent": ua,
+                "accept": "application/json",
+            },
             data={"idx": str(idx)},
             files={"file": (path.split("/")[-1], f, "video/mp4")},
             timeout=600,
