@@ -26,7 +26,7 @@ def send(cfg, payload: dict) -> None:
             "content-type": "application/json",
             "x-potongin-signature": sig,
             "authorization": f"Bearer {cfg.callback_secret}",
-            "user-agent": "potongin-engine/1.0",
+            "user-agent": "Mozilla/5.0 (compatible; potongin-engine/1.0)",
         },
         timeout=120,
     )
