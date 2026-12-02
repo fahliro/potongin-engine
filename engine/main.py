@@ -47,9 +47,15 @@ def main() -> None:
 
         frames = audio.extract_keyframes(src, os.path.join(work, "frames"))
 
+        silences = audio.silence_intervals(src)
+
         t = time.time()
         clips = llm.highlight(cfg, tr, frames)
         timings["highlight_s"] = round(time.time() - t, 2)
+
+        for clip in clips:
+            clip["start"] = max(0.0, audio.snap_to_silence(clip["start"], silences))
+            clip["end"] = min(duration, audio.snap_to_silence(clip["end"], silences))
 
         results = []
         for i, clip in enumerate(clips):
