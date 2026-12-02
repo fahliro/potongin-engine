@@ -41,6 +41,69 @@ def extract_audio(src: str, dest_wav: str) -> None:
     )
 
 
+def video_dimensions(path: str) -> tuple[int, int]:
+    out = subprocess.check_output(
+        [
+            "ffprobe",
+            "-v",
+            "error",
+            "-select_streams",
+            "v:0",
+            "-show_entries",
+            "stream=width,height",
+            "-of",
+            "json",
+            path,
+        ]
+    )
+    s = json.loads(out)["streams"][0]
+    return int(s["width"]), int(s["height"])
+
+
+def silence_intervals(path: str, thresh: str = "-30dB", min_sil: float = 0.3) -> list[tuple[float, float]]:
+    """Return list of (start, end) silence intervals via ffmpeg silencedetect."""
+    import re
+
+    proc = subprocess.run(
+        [
+            "ffmpeg",
+            "-i",
+            path,
+            "-af",
+            f"silencedetect=noise={thresh}:d={min_sil}",
+            "-f",
+            "null",
+            "-",
+        ],
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.PIPE,
+        text=True,
+    )
+    starts: list[float] = []
+    out: list[tuple[float, float]] = []
+    for line in proc.stderr.splitlines():
+        m = re.search(r"silence_start:\s*([0-9.]+)", line)
+        if m:
+            starts.append(float(m.group(1)))
+        m = re.search(r"silence_end:\s*([0-9.]+)", line)
+        if m and starts:
+            out.append((starts.pop(), float(m.group(1))))
+    return out
+
+
+def snap_to_silence(t: float, silences: list[tuple[float, float]], tol: float = 0.5) -> float:
+    """Move timestamp t to the nearest silence edge within tol seconds."""
+    best = t
+    best_d = tol
+    for s, e in silences:
+        for edge in (s, e):
+            d = abs(edge - t)
+            if d < best_d:
+                best_d = d
+                best = edge
+    return best
+
+
 def extract_keyframes(src: str, out_dir: str, every_seconds: int = 10, max_frames: int = 20) -> list[str]:
     import os
 
