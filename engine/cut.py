@@ -4,6 +4,8 @@ from __future__ import annotations
 import os
 import subprocess
 
+from .audio import video_dimensions
+
 
 def _fmt_ts(t: float) -> str:
     h = int(t // 3600)
@@ -27,9 +29,23 @@ def _write_srt(segments, start: float, end: float, path: str) -> None:
         f.write("\n".join(lines))
 
 
+def _video_filter(src: str) -> str:
+    w, h = video_dimensions(src)
+    if w > h:
+        # Landscape/desktop: center + contain over a blurred fill background.
+        return (
+            "[0:v]split=2[bg][fg];"
+            "[bg]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,boxblur=20:5[bgblur];"
+            "[fg]scale=1080:1920:force_original_aspect_ratio=decrease[fgscaled];"
+            "[bgblur][fgscaled]overlay=(W-w)/2:(H-h)/2,setsar=1"
+        )
+    # Portrait: fill crop.
+    return "scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,setsar=1"
+
+
 def render(src: str, out: str, clip: dict, segments, subtitles: bool, workdir: str) -> None:
     start, end = clip["start"], clip["end"]
-    vf = "scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,setsar=1"
+    vf = _video_filter(src)
     cmd = ["ffmpeg", "-y", "-ss", str(start), "-to", str(end), "-i", src]
 
     if subtitles:
