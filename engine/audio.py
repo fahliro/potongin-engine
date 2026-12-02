@@ -21,8 +21,17 @@ def duration_seconds(path: str) -> float:
     return float(json.loads(out)["format"]["duration"])
 
 
+def _has_audio(path: str) -> bool:
+    out = subprocess.check_output(
+        ["ffprobe", "-v", "error", "-select_streams", "a", "-show_entries", "stream=index", "-of", "json", path]
+    )
+    return len(json.loads(out).get("streams", [])) > 0
+
+
 def extract_audio(src: str, dest_wav: str) -> None:
-    subprocess.run(
+    if not _has_audio(src):
+        raise RuntimeError("source has no audio track")
+    proc = subprocess.run(
         [
             "ffmpeg",
             "-y",
@@ -35,10 +44,12 @@ def extract_audio(src: str, dest_wav: str) -> None:
             "16000",
             dest_wav,
         ],
-        check=True,
         stdout=subprocess.DEVNULL,
-        stderr=subprocess.DEVNULL,
+        stderr=subprocess.PIPE,
+        text=True,
     )
+    if proc.returncode != 0:
+        raise RuntimeError(f"extract_audio failed ({proc.returncode}): {proc.stderr[-800:]}")
 
 
 def video_dimensions(path: str) -> tuple[int, int]:
