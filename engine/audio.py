@@ -60,7 +60,7 @@ def video_dimensions(path: str) -> tuple[int, int]:
     return int(s["width"]), int(s["height"])
 
 
-def silence_intervals(path: str, thresh: str = "-30dB", min_sil: float = 0.3) -> list[tuple[float, float]]:
+def silence_intervals(path: str, thresh: str = "-25dB", min_sil: float = 0.2) -> list[tuple[float, float]]:
     """Return list of (start, end) silence intervals via ffmpeg silencedetect."""
     import re
 
@@ -91,7 +91,7 @@ def silence_intervals(path: str, thresh: str = "-30dB", min_sil: float = 0.3) ->
     return out
 
 
-def snap_to_silence(t: float, silences: list[tuple[float, float]], tol: float = 0.5) -> float:
+def snap_to_silence(t: float, silences: list[tuple[float, float]], tol: float = 1.0) -> float:
     """Move timestamp t to the nearest silence edge within tol seconds."""
     best = t
     best_d = tol
