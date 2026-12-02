@@ -64,7 +64,7 @@ def main() -> None:
         for i, clip in enumerate(clips):
             out = os.path.join(work, f"clip_{i}.mp4")
             t = time.time()
-            cut.render(src, out, clip, tr["segments"], cfg.subtitles_enabled, work)
+            cut.render(src, out, clip, tr["segments"], cfg.subtitles_enabled, work, silences)
             timings["render_s"] = round(timings.get("render_s", 0) + (time.time() - t), 2)
             up = upload.upload(cfg, i, out)
             results.append({"idx": i, **clip, **up})
