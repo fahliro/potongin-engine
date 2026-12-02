@@ -45,16 +45,16 @@ def keep_segments(start: float, end: float, silences: list[tuple[float, float]])
     return [(s, e) for s, e in out if e - s > 0.05]
 
 
-def _video_filter(src: str, in_label: str = "0:v") -> str:
+def _orientation_filter(src: str, in_label: str, out_label: str) -> str:
     w, h = video_dimensions(src)
     if w > h:
         return (
             f"[{in_label}]split=2[bg][fg];"
             "[bg]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,boxblur=20:5[bgblur];"
             "[fg]scale=1080:1920:force_original_aspect_ratio=decrease[fgscaled];"
-            "[bgblur][fgscaled]overlay=(W-w)/2:(H-h)/2,setsar=1"
+            f"[bgblur][fgscaled]overlay=(W-w)/2:(H-h)/2,setsar=1[{out_label}]"
         )
-    return f"[{in_label}]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,setsar=1"
+    return f"[{in_label}]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,setsar=1[{out_label}]"
 
 
 def render(
@@ -69,16 +69,24 @@ def render(
     start, end = clip["start"], clip["end"]
     keep = keep_segments(start, end, silences or [])
 
+    srt_path = None
+    time_map = None
+    if subtitles:
+        srt_path = os.path.join(workdir, f"clip_{start:.0f}.srt")
+
     # No meaningful silence to remove: render the whole clip directly.
     if len(keep) <= 1:
-        vf = _video_filter(src)
-        cmd = ["ffmpeg", "-y", "-ss", str(start), "-to", str(end), "-i", src]
-        if subtitles:
-            srt = os.path.join(workdir, f"clip_{start:.0f}.srt")
-            _write_srt(segments, start, end, srt)
-            vf += f",subtitles='{srt}'"
-        cmd += [
-            "-vf", vf,
+        if srt_path:
+            _write_srt(segments, start, end, srt_path)
+        vf = _orientation_filter(src, "0:v", "vout")
+        if srt_path:
+            vf += f";[vout]subtitles='{srt_path}'[vfinal]"
+            vout = "vfinal"
+        else:
+            vout = "vout"
+        cmd = [
+            "ffmpeg", "-y", "-ss", str(start), "-to", str(end), "-i", src,
+            "-filter_complex", vf, "-map", f"[{vout}]", "-map", "0:a",
             "-c:v", "libx264", "-preset", "veryfast", "-pix_fmt", "yuv420p",
             "-c:a", "aac", "-movflags", "+faststart", out,
         ]
@@ -110,14 +118,18 @@ def render(
                 break
         return t - removed
 
-    vf = _video_filter(src, in_label="vc")
-    cmd = ["ffmpeg", "-y", "-i", src, "-filter_complex", fc, "-map", "[vc]", "-map", "[ac]"]
-    if subtitles:
-        srt = os.path.join(workdir, f"clip_{start:.0f}.srt")
-        _write_srt(segments, start, end, srt, time_map=time_map)
-        vf += f",subtitles='{srt}'"
-    cmd += [
-        "-vf", vf,
+    if srt_path:
+        _write_srt(segments, start, end, srt_path, time_map=time_map)
+
+    fc += ";" + _orientation_filter(src, "vc", "vout")
+    vout = "vout"
+    if srt_path:
+        fc += f";[vout]subtitles='{srt_path}'[vfinal]"
+        vout = "vfinal"
+
+    cmd = [
+        "ffmpeg", "-y", "-i", src,
+        "-filter_complex", fc, "-map", f"[{vout}]", "-map", "[ac]",
         "-c:v", "libx264", "-preset", "veryfast", "-pix_fmt", "yuv420p",
         "-c:a", "aac", "-movflags", "+faststart", out,
     ]
